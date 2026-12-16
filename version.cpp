@@ -1,10 +1,10 @@
+#define NOWINVER
 #include <windows.h>
 #include <wininet.h>
 #include <cstdio>
 
 #pragma comment(lib, "wininet.lib")
 
-// Указатели на оригинальные функции из системной version.dll
 HMODULE hOriginalDll = NULL;
 
 typedef BOOL(WINAPI* pGetFileVersionInfoA)(LPCSTR, DWORD, DWORD, LPVOID);
@@ -29,7 +29,6 @@ pGetFileVersionInfoExW orig_GetFileVersionInfoExW = nullptr;
 pGetFileVersionInfoSizeExA orig_GetFileVersionInfoSizeExA = nullptr;
 pGetFileVersionInfoSizeExW orig_GetFileVersionInfoSizeExW = nullptr;
 
-// Загружаем настоящую version.dll из System32
 void LoadOriginalDll() {
     char sysPath[MAX_PATH];
     GetSystemDirectoryA(sysPath, MAX_PATH);
@@ -50,7 +49,6 @@ void LoadOriginalDll() {
     }
 }
 
-// Экспортируем функции-переходники для игры
 extern "C" {
     __declspec(dllexport) BOOL WINAPI GetFileVersionInfoA(LPCSTR lptstrFilename, DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
         return orig_GetFileVersionInfoA ? orig_GetFileVersionInfoA(lptstrFilename, dwHandle, dwLen, lpData) : FALSE;
@@ -84,17 +82,14 @@ extern "C" {
     }
 }
 
-// Реальная проверка доступа в интернет
 bool CheckInternet() {
     DWORD flags = 0;
     if (!InternetGetConnectedState(&flags, 0)) {
         return false;
     }
-    // Проверяем реальный доступ к серверу (без кэша)
     return InternetCheckConnectionA("https://google.com", FLAG_ICC_FORCE_CONNECTION, 0) == TRUE;
 }
 
-// Поток проверки (нельзя делать сетевые запросы прямо внутри DllMain из-за Loader Lock)
 DWORD WINAPI CheckThread(LPVOID lpParam) {
     if (!CheckInternet()) {
         MessageBoxW(
